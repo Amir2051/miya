@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#02080e">
+<meta name="description" content="MIYA: an open-source, sci-fi AI assistant that runs in your browser. Bring your own model.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data: https: http:; connect-src * data: blob:; worker-src 'self'; manifest-src 'self'">
+<title>MIYA</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/miya.css">
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<!-- Boot sequence -->
+<div id="boot" aria-live="polite">
+  <div class="boot-inner">
+    <div class="boot-logo" id="bootLogo">MIYA</div>
+    <pre id="bootLog"></pre>
+    <div class="boot-bar"><i id="bootBar"></i></div>
+  </div>
+</div>
+
+<header id="top">
+  <div class="brand"><span id="brandName">MIYA</span><small id="brandSub">ONLINE</small></div>
+  <div class="top-mid"><span id="modelTag">NO MODEL</span></div>
+  <div class="top-right"><span id="clock">--:--</span><button id="btnSettings" class="icon-btn" title="Settings" aria-label="Settings">⚙</button></div>
+</header>
+
+<main id="hud">
+  <section class="col left">
+    <div class="card" id="cardSystems"><h3>SYSTEMS</h3><div id="sysRows"></div></div>
+    <div class="card" id="cardEnv"><h3>ENVIRONMENT</h3><div id="envRows"><div class="muted">Say "weather" or tap to enable</div></div></div>
+    <div class="card" id="cardTimers"><h3>TIMERS</h3><div id="timerRows"><div class="muted">No active timers</div></div></div>
+  </section>
+
+  <section class="center">
+    <canvas id="core" aria-label="Assistant core"></canvas>
+    <div id="coreText"><div id="coreState">STANDBY</div><div id="coreHint">Tap the core or say the wake word</div></div>
+    <div id="scanWrap" hidden><video id="cam" playsinline muted></video><canvas id="reticle"></canvas><div id="scanLabel">TARGET SCAN</div></div>
+  </section>
+
+  <section class="col right">
+    <div class="card log-card"><h3>COMMS</h3><div id="log" aria-live="polite"></div></div>
+  </section>
+</main>
+
+<div id="panels"></div>
+
+<footer id="bar">
+  <button id="btnMic" class="round" title="Talk (hold Space)" aria-label="Talk">🎙</button>
+  <form id="ask" autocomplete="off"><input id="input" placeholder="Ask MIYA, or type /help" aria-label="Message"></form>
+  <button id="btnScan" class="round" title="Target scan (camera)" aria-label="Camera scan">◎</button>
+  <button id="btnSend" class="round" title="Send" aria-label="Send">➤</button>
+</footer>
+
+<!-- Settings -->
+<dialog id="settings">
+  <form method="dialog" id="setForm">
+    <h2>SYSTEM CONFIGURATION</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" data-tab="model" class="on">Model</button>
+      <button type="button" data-tab="persona">Persona</button>
+      <button type="button" data-tab="voice">Voice</button>
+      <button type="button" data-tab="protocols">Protocols</button>
+      <button type="button" data-tab="data">Data</button>
+    </div>
+
+    <div class="tab" data-tab="model">
+      <label>Provider
+        <select id="sProvider"></select></label>
+      <label>Base URL <input id="sBase" placeholder="https://api.openai.com/v1"></label>
+      <label>API key <input id="sKey" type="password" placeholder="Stored only in this browser"></label>
+      <label>Model <span class="row"><input id="sModel" list="modelList" placeholder="model name"><datalist id="modelList"></datalist><button type="button" id="btnModels">List</button></span></label>
+      <label>Vision model (for scans, optional) <input id="sVision" placeholder="same as model"></label>
+      <label>Temperature <input id="sTemp" type="number" min="0" max="2" step="0.1"></label>
+      <p class="note">Keys stay in this browser's local storage and go only to the provider you choose. Local servers (Ollama, LM Studio, llama.cpp) must allow this site's origin: see the README.</p>
+      <button type="button" id="btnTest">Test connection</button> <span id="testOut" class="muted"></span>
+    </div>
+
+    <div class="tab" data-tab="persona" hidden>
+      <label>Name <input id="sName" maxlength="20"></label>
+      <label>Wake word <input id="sWake" placeholder="hey miya"></label>
+      <label>Personality <textarea id="sPersona" rows="6"></textarea></label>
+      <label>Accent colour <span class="row" id="swatches"></span></label>
+      <label>Your name (optional) <input id="sUser" maxlength="40"></label>
+      <label><input type="checkbox" id="sBoot"> Play the boot sequence on start</label>
+    </div>
+
+    <div class="tab" data-tab="voice" hidden>
+      <label><input type="checkbox" id="sSpeak"> Speak replies</label>
+      <label>Browser voice <select id="sVoice"></select></label>
+      <label>Rate <input id="sRate" type="range" min="0.6" max="1.6" step="0.05"></label>
+      <label>Pitch <input id="sPitch" type="range" min="0.5" max="1.5" step="0.05"></label>
+      <label>Custom voice server (optional) <input id="sTtsUrl" placeholder="http://localhost:19420/speak"></label>
+      <p class="note">A custom voice server gets POST {"text": "..."} and returns audio. Leave empty to use the browser's voices.</p>
+      <label><input type="checkbox" id="sWakeOn"> Always listen for the wake word (Chrome/Edge)</label>
+      <button type="button" id="btnVoiceTest">Test voice</button>
+    </div>
+
+    <div class="tab" data-tab="protocols" hidden>
+      <p class="note">A protocol is a named list of commands, one per line. Say "run protocol night watch".</p>
+      <div id="protoList"></div>
+      <button type="button" id="btnAddProto">+ New protocol</button>
+    </div>
+
+    <div class="tab" data-tab="data" hidden>
+      <h4>Memory</h4><div id="memList" class="muted"></div>
+      <div class="row"><button type="button" id="btnClearMem">Clear memory</button><button type="button" id="btnClearLog">Clear chat</button></div>
+      <h4>Backup</h4>
+      <div class="row"><button type="button" id="btnExport">Export settings</button><label class="file">Import<input type="file" id="fImport" accept="application/json"></label></div>
+      <p class="note">Exports leave out your API key.</p>
+    </div>
+
+    <div class="actions"><button value="cancel" type="submit" class="ghost">Close</button><button id="btnSave" value="save" type="submit">Save</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "_readme": "Defaults for your copy of MIYA. Fork the repo, edit this file, and every new visitor starts with these settings. People can still change everything in Settings.",
+  "name": "MIYA",
+  "wakeWord": "hey miya",
+  "accent": "#7fe9ff",
+  "persona": "You are {name}, a calm, witty and very capable AI assistant with the style of a starship computer. Keep answers short and spoken-friendly unless asked for detail. Address the user as {user} when it fits.",
+  "provider": "openai",
+  "model": "",
+  "bootSequence": true,
+  "speak": true,
+  "accents": ["#7fe9ff", "#7dffb2", "#ffb84d", "#c49bff", "#ff7ad9", "#ff5c78"],
+  "protocols": [
+    { "name": "morning briefing", "steps": ["What's the weather here today?", "Give me three quick headlines-style facts from Wikipedia's featured topics, then wish me a good day."] },
+    { "name": "focus", "steps": ["/timer 25m focus session", "Say: focus mode engaged, I will keep quiet for 25 minutes."] }
+  ]
+}
